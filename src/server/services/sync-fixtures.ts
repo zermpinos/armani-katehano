@@ -25,12 +25,17 @@ export interface FixtureSync {
   skipped:  string[];
 }
 
+// Stored and listed times are both Athens wall-clock time in UTC digits, so the date part compares directly.
+function sameDay(a: Date, b: Date): boolean {
+  return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+}
+
 // Fixtures the organisers have published, written to UpcomingGame so the site
 // shows the next game without anyone retyping it.
 //
-// Rows are matched on the source game id and updated in place, never deleted and
-// recreated: GameRosterAnnouncement hangs off the row, so a new id would orphan
-// whatever the coach has already published.
+// Rows are matched on the source game id, or a hand-added row on opponent and day,
+// and updated in place, never deleted and recreated: GameRosterAnnouncement hangs
+// off the row, so a new id would orphan whatever the coach has already published.
 export async function syncFixtures(
   fixtures: ListedGame[],
   aliases: OpponentAliases,
@@ -42,7 +47,7 @@ export async function syncFixtures(
     where:   { season: { archivedAt: null } },
     include: { league: true },
   });
-  const stored = await prisma.upcomingGame.findMany({ where: { sourceUrl: { not: null } } });
+  const stored = await prisma.upcomingGame.findMany();
 
   for (const row of fixtures) {
     const scheduledFor = parseGreekDateTime(row.dateText, row.tipoff);
@@ -81,7 +86,11 @@ export async function syncFixtures(
     }
 
     const location = row.isHome ? "home" : "away";
-    const existing = stored.find(f => sameSourceGame(f.sourceUrl, row.url));
+    // A fixture typed in before the listing had it has no source URL; the same
+    // opponent on the same day is the rule the import uses to retire one.
+    const existing = stored.find(f => sameSourceGame(f.sourceUrl, row.url))
+      ?? stored.find(f => !f.sourceUrl && sameDay(f.scheduledFor, scheduledFor)
+        && f.opponent.toLowerCase() === opponent.toLowerCase());
 
     if (!existing) {
       await prisma.upcomingGame.create({

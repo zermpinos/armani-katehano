@@ -31,6 +31,15 @@ export interface ScrapeResult {
   bytesHash: string;
 }
 
+const OWN_USER_AGENT     = "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)";
+// sportstats answers any User-Agent that is not a browser's with a 404.
+const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0";
+
+export function userAgentFor(url: string): string {
+  const host = new URL(url).hostname;
+  return host === "sportstats.gr" || host.endsWith(".sportstats.gr") ? BROWSER_USER_AGENT : OWN_USER_AGENT;
+}
+
 // The only outbound fetch in the import path. Game pages and team listings both
 // come through here so the SSRF guard is written once.
 export async function fetchGuarded(url: string): Promise<string> {
@@ -44,7 +53,7 @@ export async function fetchGuarded(url: string): Promise<string> {
     const response = await fetch(url, {
       redirect: "manual",
       headers: {
-        "User-Agent": "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)",
+        "User-Agent": userAgentFor(url),
         "Accept":     "text/html,application/xhtml+xml",
       },
       dispatcher,
