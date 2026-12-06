@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { scrapeGame } from "@/server/integrations/scraper/boxscore";
+import { userAgentFor } from "@/server/services/scrape-game";
 import { parseMinutes } from "@/domain/calendar/greek-date";
 import { GAMES } from "./__fixtures__/ak-games";
 
@@ -13,7 +14,7 @@ const AK_IDS = ["ARMANI", "KATEHANO"];
 
 async function fetchAndScrape(url: string) {
   const res = await fetch(url, {
-    headers: { "User-Agent": "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)", "Accept": "text/html" },
+    headers: { "User-Agent": userAgentFor(url), "Accept": "text/html" },
     redirect: "manual",
     signal: AbortSignal.timeout(5_000),
   });
