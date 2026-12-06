@@ -108,6 +108,38 @@ describe("syncFixtures", () => {
     expect(out.changed).toEqual([]);
   });
 
+  // Applies the one filter the sync can put on its query, so a query that never
+  // returns hand-added rows fails here rather than only in production.
+  function storedRows(rows) {
+    mockPrisma.upcomingGame.findMany.mockImplementation(async (args) =>
+      args?.where?.sourceUrl?.not === null ? rows.filter(r => r.sourceUrl !== null) : rows);
+  }
+
+  // Typed in on the Schedule page before the listing had it, so it has no source URL.
+  it("takes over a hand-added fixture for the same opponent and day instead of adding a second", async () => {
+    storedRows([{
+      id: "ug-hand", sourceUrl: null, opponent: "atalantoi hawks",
+      scheduledFor: new Date("2026-09-19T16:00:00.000Z"), location: "home", notes: null,
+    }]);
+    const out = await syncFixtures([fixture()], ALIASES);
+    expect(mockPrisma.upcomingGame.create).not.toHaveBeenCalled();
+    expect(mockPrisma.upcomingGame.update).toHaveBeenCalledWith({
+      where: { id: "ug-hand" },
+      data:  { scheduledFor: new Date("2026-09-19T16:15:00.000Z"), notes: "ARENA", sourceUrl: fixture().url },
+    });
+    expect(out.created).toEqual([]);
+  });
+
+  it("adds the fixture when the hand-added game against that opponent is on another day", async () => {
+    storedRows([{
+      id: "ug-hand", sourceUrl: null, opponent: "Atalantoi Hawks",
+      scheduledFor: new Date("2026-09-26T16:15:00.000Z"), location: "home", notes: null,
+    }]);
+    const out = await syncFixtures([fixture()], ALIASES);
+    expect(mockPrisma.upcomingGame.update).not.toHaveBeenCalled();
+    expect(out.created).toHaveLength(1);
+  });
+
   // Same rule the import follows: a name we cannot write is reported, never
   // guessed at and never published in the source's shouting caps.
   it("reports an unmapped opponent with a suggestion and writes nothing", async () => {
