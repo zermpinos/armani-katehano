@@ -39,6 +39,7 @@ import { syncFixtures } from "@/server/services/sync-fixtures";
 import { invalidateForScheduleMutation } from "@/server/services/cache-invalidation";
 import { fetchGuarded } from "@/server/services/scrape-game";
 import { VIDEO_FEED_URL, findGameVideo } from "@/server/integrations/scraper/video-feed";
+import { loadPage } from "@/server/integrations/scraper/load-page";
 
 // Three scrapes at an 8s timeout each fits the function budget with room for
 // the commits, on top of the two listing fetches and the video feed. A fourth
@@ -119,10 +120,12 @@ export default async function handler(req: any, res: any) {
     // commit. A feed that will not load costs the video, never the game.
     let videoFeed = "", videoFeedError: string | null = null;
     if (candidates.length) {
-      videoFeed = await fetchGuarded(VIDEO_FEED_URL).catch((err: Error) => {
-        videoFeedError = err.message;
-        return "";
-      });
+      videoFeed = await fetchGuarded(VIDEO_FEED_URL)
+        .then(xml => { loadPage(xml, { xml: true }); return xml; })
+        .catch((err: Error) => {
+          videoFeedError = err.message;
+          return "";
+        });
     }
 
     const committed: { sourceUrl: string; gameId: string; youtubeUrl: string | null }[] = [];

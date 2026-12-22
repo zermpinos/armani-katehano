@@ -209,6 +209,44 @@ describe("scrapeGame - loadDoc injection", () => {
     // Must still pick per-quarter
     expect(result.game.quarterScores[3]).toMatchObject({ home: 14, away: 9 });
   });
+
+  it("refuses a page with more embedded sections than any real one", () => {
+    const calls = Array.from({ length: 201 }, (_, i) => `loadDoc("x", "t${i}")`).join(";");
+    expect(() => scrapeGame(`<script>${calls}</script>`, BASE_URL)).toThrow(/outside the expected limits/);
+  });
+
+  // Shapes that make a backtracking search re-read a tag once per character.
+  it.each([
+    ["one very long tag", `<div${" ".repeat(100_000)}></div>`],
+    ["one tag repeating the target id", `<div${' id="scores1"'.repeat(80_000)}><p></p></div>`],
+  ])("still fills its target in linear time past %s", (_, hostile) => {
+    const tableHtml = PER_QUARTER_TABLE.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const html = `${gameHeader({ homeScore: 39, awayScore: 45 })}${hostile}
+      <script>loadDoc("${tableHtml}", "scores1")</script>
+      <div id="scores1"></div>`;
+    const started = performance.now();
+    const result = scrapeGame(html, BASE_URL);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(result.game.quarterScores[0]).toMatchObject({ quarter: "Q1", home: 8, away: 5 });
+  });
+
+  // A <textarea> turns anything put in it into text, so a payload that lands
+  // there leaves no #gameDate for the scraper to read.
+  describe("fills only an empty element carrying the id", () => {
+    const fill = `<div id="t"></div><script>loadDoc("<span id=\\"gameDate\\">D</span>", "t")</script>`;
+    it.each([
+      ["inside another attribute name", `<textarea data-id="t"></textarea>`],
+      ["on an element that has content", `<textarea id="t">x</textarea>`],
+      ["in text outside any tag", `<textarea> id="t"></b></textarea>`],
+    ])("skipping the id %s", (_, decoy) => {
+      expect(scrapeGame(decoy + fill, BASE_URL).game.date).toBe("D");
+    });
+  });
+
+  it("inserts the payload exactly as written, $ included", () => {
+    const html = `<div id="t"></div><script>loadDoc("<span id=\\"gameDate\\">12/3$'/2026</span>", "t")</script>`;
+    expect(scrapeGame(html, BASE_URL).game.date).toBe("12/3$'/2026");
+  });
 });
 
 describe("scrapeGame - player box score", () => {
@@ -270,6 +308,12 @@ describe("scrapeGame - player box score", () => {
     expect(result.teams).toHaveLength(2);
     expect(result.teams[0].name).toBe("ARMANI KATEHANO");
     expect(result.teams[1].name).toBe("ΑΡΗΣ");
+  });
+});
+
+describe("scrapeGame - page limits", () => {
+  it("refuses a page nested deeper than any real one", () => {
+    expect(() => scrapeGame("<div>".repeat(300) + "</div>".repeat(300), BASE_URL)).toThrow(/outside the expected limits/);
   });
 });
 

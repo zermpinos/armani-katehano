@@ -29,13 +29,10 @@ jobs:
           check-latest: true
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=dev
       - name: Verify package signatures
         run: npm audit signatures
         continue-on-error: true
-      # Production above takes no exceptions; here a dev-only advisory may be
-      # accepted in .github/audit-exceptions.json with a reason and review date.
-      - name: Audit all dependencies against accepted exceptions
+      - name: Audit production and dev dependencies against accepted exceptions
         run: node scripts/ci/check-audit.mjs
 
   weekly-report:

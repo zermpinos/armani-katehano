@@ -471,6 +471,15 @@ describe("poll-imports replay video", () => {
     expect(summary().videoFeedError).toBe("Upstream returned 503");
   });
 
+  it("still commits when the feed is outside the page limits, and records why", async () => {
+    mockFetchGuarded.mockResolvedValue(`<feed>${"<a>".repeat(300)}${"</a>".repeat(300)}</feed>`);
+    const res = mockRes();
+    await handler(mockReq(), res);
+    expect(res.body).toEqual({ ok: true, committed: 1, skipped: 0 });
+    expect(mockCommitImport.mock.calls[0][0].youtubeUrl).toBeNull();
+    expect(summary().videoFeedError).toMatch(/outside the expected limits/);
+  });
+
   it("does not fetch the feed on a night with nothing to import", async () => {
     mockDiscover.mockResolvedValue({ games: [], errors: [] });
     await handler(mockReq(), mockRes());

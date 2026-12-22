@@ -75,4 +75,8 @@ describe("findGameVideo", () => {
   it("returns nothing for an empty feed", () => {
     expect(findGameVideo("", SEP_19)).toBeNull();
   });
+
+  it("refuses a feed nested deeper than any real one", () => {
+    expect(() => findGameVideo(feed("<a>".repeat(300) + "</a>".repeat(300)), SEP_19)).toThrow(/outside the expected limits/);
+  });
 });

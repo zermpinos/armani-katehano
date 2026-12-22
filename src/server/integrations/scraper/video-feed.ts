@@ -1,5 +1,5 @@
 import "@/server/_internal/node-only";
-import * as cheerio from "cheerio";
+import { loadPage } from "@/server/integrations/scraper/load-page";
 import { isUsTeam } from "@/domain/import/identity";
 
 // The organisers upload every game in the league to this channel; the Videos
@@ -24,7 +24,7 @@ function titleDays(title: string): string[] {
 // would be a guess.
 export function findGameVideo(feedXml: string, playedOn: Date): string | null {
   const day = dayKey(playedOn.getUTCFullYear(), playedOn.getUTCMonth() + 1, playedOn.getUTCDate());
-  const $ = cheerio.load(feedXml, { xml: true });
+  const $ = loadPage(feedXml, { xml: true });
   const ids = $("entry").toArray()
     .filter(el => {
       const title = $(el).children("title").text();

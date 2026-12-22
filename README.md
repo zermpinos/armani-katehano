@@ -189,6 +189,7 @@ All cron endpoints share the same auth shape: `Authorization: Bearer ${CRON_SECR
 - **Build-time, hash-based CSP** (set by the proxy) - `src/server/security/edge/csp-hashes.ts` holds a committed allow-list of SHA-256 hashes for every inline `<script>`/`<style>` in the pre-rendered HTML, regenerated via `npm run regenerate-csp-hashes` and verified against the built output in CI (`scripts/check-isr-pages.mjs`). There is no per-request nonce - ISR-cached pages can't vary per request, so the hash approach replaced it.
 - HTTPS-only, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` lockdown.
 - SSRF allow-list for outbound fetches.
+- Size and shape limits on scraped pages: at most 5 MB is downloaded, and a page nested deeper than 256 levels or holding more than 50,000 nodes is refused before any selector runs.
 - Audit log written to structured stdout (`[AUDIT]`) and persisted to the `AuditLog` table (client IPs are SHA-256 hashed before storage), with `console.warn` alerts (`[AUDIT_ALERT]`) on high-signal events (locked accounts, blocked CSRF, broadcast abuse); purged after 90 days. Events any caller can trigger without a session (no cookie, a login without an Origin or with a wrong admin slug) stay in stdout only, so no one can grow the table at will.
 - `security.txt` (RFC 9116) at `/.well-known/security.txt` points to [`SECURITY.md`](SECURITY.md) for vulnerability disclosure.
 - ESLint security plugins + `no-unsanitized` + `node:` protocol enforcement + Semgrep + Gitleaks workflows.
@@ -438,7 +439,7 @@ These variables are set by the build/runtime environment automatically. Do not s
 | `check-isr-pages.mjs`             | Post-build CI guard: confirms expected pages were statically pre-rendered, no admin page leaked into static output, and committed CSP hashes appear in the built bundle |
 | `regenerate-csp-hashes.mjs`       | Walks pre-rendered HTML, SHA-256-hashes inline `<script>`/`<style>` bodies, writes `src/server/security/edge/csp-hashes.ts` |
 | `ci/weekly-security-report.sh`    | Generates the weekly `npm audit` report; opens a labelled GitHub Issue only when something needs a decision |
-| `ci/check-audit.mjs`              | Judges the full `npm audit` against `.github/audit-exceptions.json`: fails on an unaccepted or expired advisory, warns on a stale exception |
+| `ci/check-audit.mjs`              | Judges the production and the full `npm audit` against `.github/audit-exceptions.json`: fails on an unaccepted or expired advisory, or on a production one whose exception is not scoped to production; warns on a stale exception |
 
 Local-only email-preview scripts (`preview-roster-email.ts`, `preview-confirmation-email.ts`, `preview-game-imported-email.ts`) live outside the public tree and are not committed here.
 
@@ -453,7 +454,7 @@ All workflows run on GitHub-hosted `ubuntu-latest` runners.
 | `secret-scan.yml`          | push / PR                        | Gitleaks scoped to the push/PR delta; fails the build on a hit  |
 | `secret-scan-audit.yml`    | Monday cron, manual dispatch     | Report-only Gitleaks audit of full `origin/main` history (SARIF artifact, non-blocking) |
 | `semgrep.yml`              | push / PR / Monday               | SAST via Semgrep (`p/typescript`, `p/nodejs`, `p/secrets`)      |
-| `deps-audit.yml`           | push / PR (lock file, exceptions) / Monday | Production `npm audit` with no exceptions; full audit judged against `.github/audit-exceptions.json` (reason + review date, max 90 days); Monday run opens an issue only when action is needed |
+| `deps-audit.yml`           | push / PR (lock file, exceptions) / Monday | Production and full `npm audit` judged against `.github/audit-exceptions.json` (reason + review date, max 90 days; a production advisory needs `"scope": "production"` and max 30 days); Monday run opens an issue only when action is needed |
 | `docs-link-check.yml`      | PR (docs), Monday, manual        | Lychee dead-link check over README / SECURITY.md / docs        |
 | `release-readiness.yml`    | push / PR                        | Asserts LICENSE and `.env.example` are present                 |
 

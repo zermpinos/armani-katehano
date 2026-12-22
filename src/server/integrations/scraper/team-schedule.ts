@@ -4,7 +4,7 @@
  */
 
 import "@/server/_internal/node-only";
-import * as cheerio from "cheerio";
+import { loadPage } from "@/server/integrations/scraper/load-page";
 import { detectLeagueSlug } from "@/domain/calendar/greek-date";
 import { isUsTeam, sourceGameId } from "@/domain/import/identity";
 
@@ -50,7 +50,7 @@ function labelKey(s: string): string {
 }
 
 export function parseTeamSchedule(html: string, pageUrl: string): ListedGame[] {
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   const origin = new URL(pageUrl).origin;
   const byId = new Map<string, ListedGame>();
 

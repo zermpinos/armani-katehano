@@ -148,4 +148,8 @@ describe("parseTeamSchedule", () => {
   it("ignores a row with no game link", () => {
     expect(parseTeamSchedule(page("<li class='past'><div>no link</div></li>"), PAGE)).toEqual([]);
   });
+
+  it("refuses a listing with more nodes than any real one", () => {
+    expect(() => parseTeamSchedule(page("<li></li>".repeat(50_001)), PAGE)).toThrow(/outside the expected limits/);
+  });
 });

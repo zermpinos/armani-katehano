@@ -1,1 +1,38 @@
-{}
+{
+  "GHSA-pvqx-4ghw-x6gp": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Reachable only by a hostile page from the allowlisted source, and pages over 5 MB, 256 levels deep or 50,000 nodes are refused before any selector runs. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  },
+  "GHSA-5pwf-qwq7-cwxj": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Reachable only by a hostile page from the allowlisted source, and pages over 5 MB, 256 levels deep or 50,000 nodes are refused before any selector runs. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  },
+  "GHSA-f3vc-4w2g-4762": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Reachable only by a hostile page from the allowlisted source, and pages over 5 MB, 256 levels deep or 50,000 nodes are refused before any selector runs. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  },
+  "GHSA-qx47-vpjg-465w": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Reachable only by a hostile page from the allowlisted source, and pages over 5 MB, 256 levels deep or 50,000 nodes are refused before any selector runs. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  },
+  "GHSA-42h4-gpjh-8xhf": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Reachable only by a hostile page from the allowlisted source, and pages over 5 MB, 256 levels deep or 50,000 nodes are refused before any selector runs. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  },
+  "GHSA-67qx-9g9r-35qr": {
+    "package": "domutils",
+    "scope": "production",
+    "reason": "Through cheerio 1.2.0, which cannot run on domutils 4 (it removed the isTag export cheerio-select and css-select call). Only getFeed is affected, which nothing here calls. Remove when cheerio moves to domutils 4.1 or later.",
+    "review_by": "2027-01-21"
+  }
+}
