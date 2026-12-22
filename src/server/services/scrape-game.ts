@@ -15,6 +15,28 @@ type NodeRequestInit = NonNullable<Parameters<typeof fetch>[1]> & { dispatcher: 
 // interactive scrape has a human to close the tab; a cron job does not.
 const FETCH_TIMEOUT_MS = 8_000;
 
+// The largest real page is about 650 KB. Counting the bytes after decompression,
+// rather than trusting Content-Length, also stops a body that inflates past the cap.
+const MAX_PAGE_BYTES = 5 * 1024 * 1024;
+
+async function readCapped(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > MAX_PAGE_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new ScrapeError("Upstream page too large", 502);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 export class ScrapeError extends Error {
   constructor(
     message: string,
@@ -66,7 +88,7 @@ export async function fetchGuarded(url: string): Promise<string> {
     if (!response.ok)
       throw new ScrapeError(`Upstream returned ${response.status}`, 502);
 
-    return await response.text();
+    return await readCapped(response);
   } catch (err) {
     if (err instanceof ScrapeError) throw err;
     // fetch reports every network failure as "fetch failed"; the code on its cause is the only part that says why.

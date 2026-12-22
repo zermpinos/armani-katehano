@@ -4,9 +4,35 @@
  */
 
 import "@/server/_internal/node-only";
-import * as cheerio from "cheerio";
+import { loadPage } from "@/server/integrations/scraper/load-page";
 
-function escapeRegex(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+// A real game page fills 55 sections; past this the page is not one we parse.
+const MAX_SECTIONS = 200;
+const CLOSING_TAG = /<\/[a-z]+>/y;
+
+function hasTagStart(html: string, from: number, to: number): boolean {
+  for (let i = html.indexOf("<", from); i !== -1 && i < to; i = html.indexOf("<", i + 1))
+    if (/[a-z]/.test(html[i + 1] ?? "")) return true;
+  return false;
+}
+
+// Finds what <[a-z][^>]*\s+id="ID"[^>]*></[a-z]+> would, in one pass: every id
+// inside a tag that fails fails with it, so the scan jumps past the whole tag.
+function fillEmptyElement(html: string, id: string, payload: string): string {
+  const attr = `id="${id}"`;
+  let from = 0;
+  for (let at = html.indexOf(attr); at !== -1; at = html.indexOf(attr, from)) {
+    from = at + attr.length;
+    if (!/\s/.test(html[at - 1] ?? "")) continue;
+    const tagEnd = html.indexOf(">", from);
+    if (tagEnd === -1) break;
+    CLOSING_TAG.lastIndex = tagEnd + 1;
+    if (hasTagStart(html, html.lastIndexOf(">", at) + 1, at - 1) && CLOSING_TAG.test(html))
+      return html.slice(0, tagEnd + 1) + payload + html.slice(tagEnd + 1);
+    from = tagEnd + 1;
+  }
+  return html;
+}
 
 function parseShotStat($cell: any) {
   const boldText = $cell.find("span.bold").text().trim();
@@ -40,16 +66,15 @@ function clean(text: string) {
 export function scrapeGame(html: string, url: string) {
   const loadDocRe = /loadDoc\("((?:[^"\\]|\\[\s\S])*)",\s*"([\w]+)"\)/g;
   let match;
+  let sections = 0;
   while ((match = loadDocRe.exec(html)) !== null) {
+    if (++sections > MAX_SECTIONS)
+      throw new Error(`Page structure is outside the expected limits (more than ${MAX_SECTIONS} embedded sections)`);
     const payload = match[1].replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
-    const divId   = match[2];
-    // Match any empty element that carries the id (div, span, etc.)
-    // eslint-disable-next-line security/detect-non-literal-regexp
-    const divPat = new RegExp(`(<[a-z][^>]*\\s+id="${escapeRegex(divId)}"[^>]*>)(</[a-z]+>)`);
-    html = html.replace(divPat, `$1${payload}$2`);
+    html = fillEmptyElement(html, match[2], payload);
   }
 
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   const baseOrigin = new URL(url).origin;
 
   const result: { url: string; game: Record<string, any>; teams: any[] } = { url, game: { pdfUrl: null }, teams: [] };

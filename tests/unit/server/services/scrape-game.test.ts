@@ -39,4 +39,41 @@ describe("fetchGuarded", () => {
     failWith(new TypeError("fetch failed"));
     await expect(fetchGuarded(LISTING)).rejects.toThrow(/^Upstream unreachable: fetch failed$/);
   });
+
+  describe("page size", () => {
+    const MB = 1024 * 1024;
+    const streamOf = (chunks, onPull = () => {}) => {
+      let i = 0;
+      return new ReadableStream({
+        pull(controller) {
+          onPull();
+          if (i < chunks.length) controller.enqueue(chunks[i++]);
+          else controller.close();
+        },
+      });
+    };
+
+    it("refuses a page over 5 MB", async () => {
+      answerWith("a".repeat(5 * MB + 1));
+      await expect(fetchGuarded(LISTING)).rejects.toThrow(/^Upstream page too large$/);
+    });
+
+    it("stops reading once the page passes 5 MB", async () => {
+      let pulls = 0;
+      answerWith(streamOf(Array.from({ length: 12 }, () => new Uint8Array(MB)), () => pulls++));
+      await expect(fetchGuarded(LISTING)).rejects.toThrow(/^Upstream page too large$/);
+      expect(pulls).toBeLessThan(12);
+    });
+
+    it("returns a page of exactly 5 MB", async () => {
+      answerWith("a".repeat(5 * MB));
+      expect((await fetchGuarded(LISTING)).length).toBe(5 * MB);
+    });
+
+    it("decodes a character split across two chunks", async () => {
+      const bytes = new TextEncoder().encode("<p>Βρωμικομέτα</p>");
+      answerWith(streamOf([bytes.slice(0, 4), bytes.slice(4)]));
+      expect(await fetchGuarded(LISTING)).toBe("<p>Βρωμικομέτα</p>");
+    });
+  });
 });
