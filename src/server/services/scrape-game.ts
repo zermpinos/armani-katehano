@@ -53,13 +53,23 @@ export interface ScrapeResult {
   bytesHash: string;
 }
 
-const OWN_USER_AGENT     = "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)";
-// sportstats answers any User-Agent but a recent browser's with a 404. If every listing 404s, raise the version.
-const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:163.0) Gecko/20100101 Firefox/163.0";
+const OWN_USER_AGENT = "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)";
 
-export function userAgentFor(url: string): string {
+// sportstats answers any User-Agent but a recent browser's with a 404. The version
+// rises more slowly than Firefox's own, so it never names one not released yet. If
+// every listing 404s again, move both values to a version that passes.
+const KNOWN_TO_PASS   = { version: 163, on: Date.UTC(2026, 11, 27) };
+const VERSION_STEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+function browserUserAgent(now: number): string {
+  const steps   = Math.max(0, Math.floor((now - KNOWN_TO_PASS.on) / VERSION_STEP_MS));
+  const version = KNOWN_TO_PASS.version + steps;
+  return `Mozilla/5.0 (X11; Linux x86_64; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
+}
+
+export function userAgentFor(url: string, now = Date.now()): string {
   const host = new URL(url).hostname;
-  return host === "sportstats.gr" || host.endsWith(".sportstats.gr") ? BROWSER_USER_AGENT : OWN_USER_AGENT;
+  return host === "sportstats.gr" || host.endsWith(".sportstats.gr") ? browserUserAgent(now) : OWN_USER_AGENT;
 }
 
 // The only outbound fetch in the import path. Game pages and team listings both
