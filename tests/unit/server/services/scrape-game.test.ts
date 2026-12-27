@@ -6,7 +6,7 @@ vi.mock("@/server/security/node/ssrf", () => ({
   makeLockedDispatcher: vi.fn(() => ({ destroy: () => Promise.resolve() })),
 }));
 
-import { fetchGuarded } from "@/server/services/scrape-game";
+import { fetchGuarded, userAgentFor } from "@/server/services/scrape-game";
 
 const LISTING = "https://basketcity.sportstats.gr/men/teamdetails/id/TEAM";
 const failWith = (err) => vi.stubGlobal("fetch", vi.fn().mockRejectedValue(err));
@@ -14,6 +14,23 @@ const answerWith = (body) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ne
 const sentUserAgent = () => globalThis.fetch.mock.calls[0][1].headers["User-Agent"];
 
 afterEach(() => vi.unstubAllGlobals());
+
+// sportstats stopped accepting Firefox/145 on 2026-12-27, so a fixed version is an outage waiting for its date.
+describe("userAgentFor", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const versionAfter = (days) => userAgentFor(LISTING, Date.UTC(2026, 11, 27) + days * DAY).match(/rv:(\d+)\.0\) Gecko\/20100101 Firefox\/(\d+)\.0$/).slice(1).map(Number);
+
+  it("raises the browser version by one every 30 days", () => {
+    expect(versionAfter(0)).toEqual([163, 163]);
+    expect(versionAfter(29)).toEqual([163, 163]);
+    expect(versionAfter(30)).toEqual([164, 164]);
+    expect(versionAfter(365)).toEqual([175, 175]);
+  });
+
+  it("never goes below the version known to pass, even on a clock that runs behind", () => {
+    expect(versionAfter(-90)).toEqual([163, 163]);
+  });
+});
 
 describe("fetchGuarded", () => {
   it("sends a browser's User-Agent to sportstats, which answers any other with a 404", async () => {
