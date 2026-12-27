@@ -54,8 +54,8 @@ export interface ScrapeResult {
 }
 
 const OWN_USER_AGENT     = "ArmaniKatehanoStats/1.0 (+https://armani-katehano.com)";
-// sportstats answers any User-Agent that is not a browser's with a 404.
-const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0";
+// sportstats answers any User-Agent but a recent browser's with a 404. If every listing 404s, raise the version.
+const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:163.0) Gecko/20100101 Firefox/163.0";
 
 export function userAgentFor(url: string): string {
   const host = new URL(url).hostname;
