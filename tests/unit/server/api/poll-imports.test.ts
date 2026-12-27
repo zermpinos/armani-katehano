@@ -212,6 +212,17 @@ describe("poll-imports commit gate", () => {
     expect(mockCommitImport.mock.calls[0][0].round).toBe("semifinal");
   });
 
+  it("records on the audit line that the minutes were estimated", async () => {
+    mockScrapeAndResolve.mockResolvedValue(pipelineResult({ estimatedMinutes: 33.33 }));
+    await handler(mockReq(), mockRes());
+    expect(mockCommitImport.mock.calls[0][0].importDiff).toEqual([{ path: "minutes", from: 0, to: 33.33 }]);
+  });
+
+  it("records no difference when the source published the minutes", async () => {
+    await handler(mockReq(), mockRes());
+    expect(mockCommitImport.mock.calls[0][0].importDiff ?? []).toEqual([]);
+  });
+
   it("revalidates ISR paths through the cron response", async () => {
     const res = mockRes();
     await handler(mockReq(), res);

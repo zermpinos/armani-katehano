@@ -2,6 +2,7 @@ import { F, Sel, Btn } from "@/client/admin";
 import { ReviewCards } from "@/client/admin/import/ReviewCards";
 import type { Player, SeasonLeague } from "@/client/admin";
 import { teamRatingsFromBox } from "@/domain/stats";
+import { fmtMinutes } from "@/domain/shared/format";
 import type { ImportDraft } from "@/domain/import/resolve";
 import type { GateResult } from "@/domain/import/verify";
 import { LineAssignments } from "@/client/admin/import/LineAssignments";
@@ -13,6 +14,7 @@ type Props = {
   gameState: { state: string; reason: string } | null;
   gate: GateResult | null;
   unresolved: string[];
+  estimatedMinutes: number | null;
   entries: LineEntry[];
   playedIds: Set<string>;
   onAssign: (entry: LineEntry, to: string | null) => void;
@@ -28,7 +30,7 @@ type Props = {
 };
 
 export function ReviewForm({
-  draft, phase, gameState, gate, unresolved, entries, playedIds, onAssign, onPlayerCreated,
+  draft, phase, gameState, gate, unresolved, estimatedMinutes, entries, playedIds, onAssign, onPlayerCreated,
   youtubeUrl, setYoutubeUrl, players, seasonLeagues,
   updDraft, updBox, onSave, onBack,
 }: Props) {
@@ -68,6 +70,13 @@ export function ReviewForm({
             {gameState.state === "scheduled" ? "Game not yet played" : "Game may still be in progress"}
           </div>
           <div>{gameState.reason}</div>
+        </div>
+      )}
+
+      {estimatedMinutes !== null && (
+        <div className="py-[10px] px-[14px] rounded-lg bg-[#8b5a0018] border border-[#8b5a0040] text-xs text-[#b8860b]">
+          <div className="font-black mb-0.5">Minutes are an estimate</div>
+          <div>The sheet has none, so everyone with a recorded stat got an even share: {fmtMinutes(estimatedMinutes)} each.</div>
         </div>
       )}
 

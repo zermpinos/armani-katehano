@@ -7,12 +7,12 @@ const SEVERAL = "Several active leagues match this URL (a, b). Pick one under Ga
 const GENERIC = "No league matched the source URL";
 const SL = { id: "sl1", leagueName: "Super League", leagueSlug: "men", seasonName: "2026-27" };
 
-const render = (seasonLeagueId: string, unresolved: string[]) => renderToStaticMarkup(createElement(ReviewForm, {
+const render = (seasonLeagueId: string, unresolved: string[], estimatedMinutes: number | null = null) => renderToStaticMarkup(createElement(ReviewForm, {
   draft: {
     date: "2026-10-04", opponent: "Rivals", home: true, result: "W", teamScore: 70, opponentScore: 60,
     seasonLeagueId, sourceUrl: null, boxScore: [],
   },
-  phase: "review", gameState: null, gate: null, unresolved, entries: [], playedIds: new Set<string>(),
+  phase: "review", gameState: null, gate: null, unresolved, estimatedMinutes, entries: [], playedIds: new Set<string>(),
   onAssign: () => {}, onPlayerCreated: () => {}, youtubeUrl: "", setYoutubeUrl: () => {},
   players: [], seasonLeagues: [SL], updDraft: () => {}, updBox: () => {}, onSave: () => {}, onBack: () => {},
 }));
@@ -39,5 +39,18 @@ describe("ReviewForm league blockers", () => {
     const html = render("", []);
     expect(count(html, GENERIC)).toBe(1);
     expect(saveDisabled(html)).toBe(true);
+  });
+});
+
+describe("ReviewForm estimated minutes", () => {
+  it("says the minutes are an estimate, and still saves", () => {
+    const html = render("sl1", [], 33.33);
+    expect(html).toContain("Minutes are an estimate");
+    expect(html).toContain("33:20");
+    expect(saveDisabled(html)).toBe(false);
+  });
+
+  it("says nothing when the sheet had minutes", () => {
+    expect(render("sl1", [])).not.toContain("Minutes are an estimate");
   });
 });

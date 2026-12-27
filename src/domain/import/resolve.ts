@@ -1,4 +1,5 @@
 import { parseGreekDate, parseMinutes, detectLeagueSlug } from "@/domain/calendar/greek-date";
+import { fillBlankMinutes } from "./blank-minutes";
 import { isUsTeam } from "./identity";
 import { displayOpponent, type OpponentAliases } from "./opponents";
 import { organizationForUrl } from "@/domain/leagues/organizations";
@@ -71,6 +72,8 @@ export interface ResolveResult {
   // verbatim so a person can correct it in the form; an unattended caller has
   // nothing to correct it with and should stop.
   unknownOpponent?: string;
+  // Set when the sheet had no minutes and each player got an even share instead.
+  estimatedMinutes?: number;
 }
 
 type ScrapedPlayer = Record<string, unknown>;
@@ -185,7 +188,7 @@ export function resolve(
   opts: { leagueSlug?: string | null; aliases?: OpponentAliases } = {},
 ): ResolveResult {
   const { game, teams, url: sourceUrl } = raw as {
-    game: { homeTeam: string; awayTeam: string; date: string; finalScore: { home: number; away: number } };
+    game: { homeTeam: string; awayTeam: string; date: string; finalScore: { home: number; away: number }; quarterScores?: { home: number; away: number }[] };
     teams: { name: string; players: ScrapedPlayer[] }[];
     url: string;
   };
@@ -195,6 +198,8 @@ export function resolve(
     const found = teams.map(t => `"${t.name}"`).join(", ");
     throw new Error(`Our team was not found in the scraped data. Teams in payload: ${found}`);
   }
+
+  const { players: ourPlayers, estimatedMinutes } = fillBlankMinutes(akTeam.players, game);
 
   const isHome      = isUsTeam(game.homeTeam);
   const akScore     = isHome ? game.finalScore.home : game.finalScore.away;
@@ -214,7 +219,7 @@ export function resolve(
     return override === undefined ? r : { ...r, number: override };
   });
 
-  const played = akTeam.players.filter(p => parseMinutes(p.MIN as string) > 0);
+  const played = ourPlayers.filter(p => parseMinutes(p.MIN as string) > 0);
 
   // A scraped jersey with no roster match would be dropped from the box score
   // entirely, so it blocks the save instead.
@@ -239,7 +244,7 @@ export function resolve(
   const boxScore: ResolvedRow[] = [...scoped]
     .sort((a, b) => Number(a.number) - Number(b.number))
     .map(rosterPlayer => {
-      const scraped = akTeam.players.find(p => p["#"] === Number(rosterPlayer.number));
+      const scraped = ourPlayers.find(p => p["#"] === Number(rosterPlayer.number));
       return { playerId: rosterPlayer.id, ...(scraped ? lineOf(scraped) : ZERO_ROW) };
     });
 
@@ -266,6 +271,7 @@ export function resolve(
     unresolvedPlayers,
     nameMismatches,
     ...(mappedOpp ? {} : { unknownOpponent: oppTeamName }),
+    ...(estimatedMinutes === undefined ? {} : { estimatedMinutes }),
   };
 }
 
