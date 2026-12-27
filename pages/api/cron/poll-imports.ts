@@ -28,6 +28,7 @@ import { startCronRun, finishCronRun } from "@/server/services/cron-run";
 import { scrapeAndResolve, loadOpponentAliases } from "@/server/services/import-pipeline";
 import { commitImport, CommitError } from "@/server/services/import-commit";
 import { toCommitInput } from "@/domain/import/resolve";
+import { estimateDiff } from "@/domain/import/blank-minutes";
 import { suggestDisplayName } from "@/domain/import/opponents";
 import { parseGreekDate } from "@/domain/calendar/greek-date";
 import { sourceGameId } from "@/domain/import/identity";
@@ -162,7 +163,10 @@ export default async function handler(req: any, res: any) {
         // Same validation the admin's save goes through. Round comes from the
         // listing label, which is the only place a playoff game says so.
         const youtubeUrl = findGameVideo(videoFeed, candidate.playedOn!);
-        const parsed = GameWriteSchema.safeParse({ ...toCommitInput(result.draft), round: candidate.round, youtubeUrl });
+        const parsed = GameWriteSchema.safeParse({
+          ...toCommitInput(result.draft), round: candidate.round, youtubeUrl,
+          importDiff: estimateDiff(result.estimatedMinutes),
+        });
         if (!parsed.success) { skip("draft failed schema validation"); continue; }
 
         const { gameId } = await commitImport(parsed.data, {

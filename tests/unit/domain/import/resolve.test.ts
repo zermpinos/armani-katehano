@@ -363,3 +363,61 @@ describe("resolve surname cross-check", () => {
     expect(nameMismatches).toEqual([]);
   });
 });
+
+// The source published two games in a row with every MIN at 00:00. The even
+// share stands in for minutes nobody recorded.
+describe("resolve blank minutes", () => {
+  const team = [1, 2, 3, 4, 5, 6].map(n => ({ id: `p${n}`, number: n, name: `First Player${n}` }));
+  const blank = (n, over = {}) => ({ "#": n, Players: `PLAYER${n} FIRST`, MIN: "00:00", PTS: 10, ...over });
+  const NOTHING = { PTS: 0, REB: 0, AST: 0, STL: 0, BLK: 0, TO: 0, PF: 0, "2PTS": { made: 0, attempted: 0 }, "3PTS": null };
+  const sheet = (players, quarters = [[15, 15], [15, 15], [15, 10], [15, 15]]) => {
+    const data = scrapedData(players);
+    data.game.quarterScores = quarters.map(([home, away], i) => ({ quarter: `Q${i + 1}`, home, away }));
+    return resolve(data, team, [ROOKIE]);
+  };
+  const minutes = ({ draft }) => draft.boxScore.map(r => r.min);
+
+  it("gives each player an even share of 200 and keeps the stat lines", () => {
+    const result = sheet([1, 2, 3, 4, 5, 6].map(n => blank(n)));
+    expect(minutes(result)).toEqual(Array(6).fill(33.33));
+    expect(result.draft.boxScore.map(r => r.pts)).toEqual(Array(6).fill(10));
+    expect(result.estimatedMinutes).toBe(33.33);
+  });
+
+  it("leaves a listed player with nothing recorded out of the split", () => {
+    const result = sheet([1, 2, 3, 4, 5].map(n => blank(n)).concat(blank(6, NOTHING)));
+    expect(minutes(result)).toEqual([40, 40, 40, 40, 40, 0]);
+  });
+
+  it("counts a player whose only record is a missed shot", () => {
+    const missed = blank(6, { ...NOTHING, "3PTS": { made: 0, attempted: 1 } });
+    expect(minutes(sheet([1, 2, 3, 4, 5].map(n => blank(n)).concat(missed)))).toEqual(Array(6).fill(33.33));
+  });
+
+  it("shares 225 when the game was tied after four quarters and points followed", () => {
+    const result = sheet([1, 2, 3, 4, 5].map(n => blank(n)), [[13, 13], [13, 13], [13, 13], [13, 13]]);
+    expect(result.estimatedMinutes).toBe(45);
+  });
+
+  it("does not take quarters that miss points for overtime unless they are tied", () => {
+    const result = sheet([1, 2, 3, 4, 5].map(n => blank(n)), [[13, 10], [13, 10], [13, 10], [13, 10]]);
+    expect(result.estimatedMinutes).toBe(40);
+  });
+
+  it("does not guess for fewer than five players", () => {
+    const result = sheet([1, 2, 3, 4].map(n => blank(n)));
+    expect(minutes(result)).toEqual(Array(6).fill(0));
+    expect(result.estimatedMinutes).toBeUndefined();
+  });
+
+  it("leaves a sheet with any minutes as published", () => {
+    const result = sheet([blank(1, { MIN: "40:00" }), ...[2, 3, 4, 5, 6].map(n => blank(n))]);
+    expect(minutes(result)).toEqual([40, 0, 0, 0, 0, 0]);
+    expect(result.estimatedMinutes).toBeUndefined();
+  });
+
+  it("still flags a jersey worn by someone else", () => {
+    const { nameMismatches } = sheet([1, 2, 3, 4, 5].map(n => blank(n)).concat(blank(6, { Players: "STRANGER FIRST" })));
+    expect(nameMismatches).toEqual([{ number: 6, scrapedName: "STRANGER FIRST", playerId: "p6" }]);
+  });
+});

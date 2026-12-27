@@ -7,6 +7,7 @@ import { getAdminPageProps } from "@/server/auth";
 import { fmtDate, resolveImportUrl } from "@/domain/shared/format";
 import { diffDraft, toCommitInput } from "@/domain/import/resolve";
 import type { ImportDraft } from "@/domain/import/resolve";
+import { estimateDiff } from "@/domain/import/blank-minutes";
 import { entriesFrom, playedIn, reassign, type LineEntry } from "@/client/admin/import/line-assign";
 import type { GateResult } from "@/domain/import/verify";
 import { useImportData } from "@/client/admin/import/use-import-data";
@@ -27,6 +28,7 @@ export default function ImportPage() {
   const [draft,      setDraft]      = useState<ImportDraft | null>(null);
   const [gate,       setGate]       = useState<GateResult | null>(null);
   const [unresolved, setUnresolved] = useState<string[]>([]);
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(null);
   const [entries, setEntries] = useState<LineEntry[]>([]);
   const [playedIds, setPlayedIds] = useState<Set<string>>(new Set());
   const [error,      setError]      = useState("");
@@ -59,6 +61,7 @@ export default function ImportPage() {
       setDraft(body.draft);
       setGate(body.gate ?? null);
       setUnresolved(body.unresolved ?? []);
+      setEstimatedMinutes(body.estimatedMinutes ?? null);
       setEntries(entriesFrom(body.unresolvedPlayers ?? [], body.nameMismatches ?? []));
       setPlayedIds(playedIn(body.draft.boxScore));
       resolvedRef.current = body.draft;
@@ -123,7 +126,10 @@ export default function ImportPage() {
       return;
     }
     setPhase("saving");
-    const importDiff = resolvedRef.current ? diffDraft(resolvedRef.current, draft) : [];
+    const importDiff = [
+      ...estimateDiff(estimatedMinutes),
+      ...(resolvedRef.current ? diffDraft(resolvedRef.current, draft) : []),
+    ];
 
     const res = await apiFetch("/api/admin/import", {
       method:  "POST",
@@ -228,6 +234,7 @@ export default function ImportPage() {
               gameState={gameState}
               gate={gate}
               unresolved={unresolved}
+              estimatedMinutes={estimatedMinutes}
               entries={entries}
               playedIds={playedIds}
               onAssign={assign}
